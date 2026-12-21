@@ -1,20 +1,33 @@
 /*
-  Integrated Water Monitoring System - ESP32 DevKit (30-pin)
-  One sketch for both boards. Set DEVICE_ROLE before uploading.
-    ROLE_NODE     : pH + flow + temperature + turbidity + LoRa TX
-    ROLE_RECEIVER : LoRa RX, prints to Serial Monitor
+  TIRTHA Sensor Node (Sender)
+  ===========================
+  Reads pH, flow, temperature, turbidity sensors and transmits
+  readings via LoRa (SX1278) to the Receiver ESP32.
+  No WiFi needed on this board.
+
+  Hardware: ESP32 DevKit 30-pin + SX1278 LoRa (433 MHz)
   Libraries: RadioLib 7.2.1, OneWire, DallasTemperature
   Serial Monitor: 115200 baud
+
+  Pin Map:
+    LoRa SX1278:  NSS=17, RST=13, DIO0=14, DIO1=27
+                  SCK=18, MISO=19, MOSI=23 (default VSPI)
+    Temperature:  35 (DS18B20 signal via 4.7k pullup to 3V3)
+    pH module:    32 (analog, via 10k/20k divider)
+    Flow sensor:  26 (YF-S403 signal, via 10k/20k divider)
+    Turbidity:    33 (analog), 25 (digital)
+
+  Calibration:
+    1. Dip pH probe in pH 7.00 buffer, note "pH voltage" in Serial Monitor → set CAL_V7
+    2. Dip in pH 4.00 buffer, note voltage → set CAL_V4
+    3. Turbidity reports raw voltage (not NTU) — lower voltage = cloudier water
 */
-#define ROLE_NODE      1
-#define ROLE_RECEIVER  2
-#define DEVICE_ROLE    ROLE_NODE     // <-- change for the second board
 
 #include <RadioLib.h>
 #include <OneWire.h>
 #include <DallasTemperature.h>
 
-// ---------- LoRa (identical on both boards) ----------
+// ---------- LoRa ----------
 #define LORA_NSS        17
 #define LORA_DIO0       14
 #define LORA_RST        13
@@ -25,42 +38,31 @@
 #define LORA_CR         7       // 4/7
 #define LORA_SYNC_WORD  0x12
 #define LORA_TX_POWER   17      // dBm
-// SPI: SCK=18, MISO=19, MOSI=23 (default VSPI)
 
 SX1278 radio = new Module(LORA_NSS, LORA_DIO0, LORA_RST, LORA_DIO1);
 
-void initLoRa() {
-  int state = radio.begin(LORA_FREQ, LORA_BW, LORA_SF, LORA_CR,
-                          LORA_SYNC_WORD, LORA_TX_POWER);
-  if (state != RADIOLIB_ERR_NONE) {
-    Serial.printf("LoRa init failed, code: %d\n", state);
-    while (true) delay(1000);
-  }
-  Serial.println("SX1278 initialized");
-}
+// ---------- Sensor Pins ----------
+const int TEMP_PIN   = 35;   // DS18B20
+const int PH_PIN     = 32;   // pH analog
+const int FLOW_PIN   = 26;   // flow pulse
+const int TURB_A_PIN = 33;   // turbidity analog
+const int TURB_D_PIN = 25;   // turbidity digital
 
-#if DEVICE_ROLE == ROLE_NODE
-// =================== SENSOR NODE ===================
-const int TEMP_PIN     = 35;   // DS18B20 / temperature signal
-const int PH_PIN       = 32;   // pH signal
-const int FLOW_PIN     = 26;   // flow sensor signal
-const int TURB_A_PIN   = 33;   // turbidity analog
-const int TURB_D_PIN   = 25;   // turbidity digital
+// ---------- Timing ----------
+const unsigned long SAMPLE_MS = 1000;   // flow + temperature update
+const unsigned long SEND_MS   = 5000;   // read pH + turbidity + LoRa TX
 
-// Timing
-const unsigned long SAMPLE_MS = 1000;   // flow + temperature
-const unsigned long SEND_MS   = 5000;   // pH + turbidity + LoRa send
-
-// pH calibration (module output volts, after divider correction)
-const float DIVIDER_RATIO = 1.5;
-float CAL_V7 = 2.50;           // reading in pH 7.00 buffer
-float CAL_V4 = 3.05;           // reading in pH 4.00 buffer
+// ---------- pH Calibration ----------
+const float DIVIDER_RATIO = 1.5;        // 10k/20k voltage divider
+float CAL_V7 = 2.50;                    // voltage at pH 7.00 buffer
+float CAL_V4 = 3.05;                    // voltage at pH 4.00 buffer
 const int PH_SAMPLES = 20;
 
-// Flow calibration
+// ---------- Flow Calibration (YF-S403) ----------
 const float HZ_PER_LPM       = 4.5;
 const float PULSES_PER_LITRE = HZ_PER_LPM * 60.0;
 
+// ---------- Globals ----------
 OneWire oneWire(TEMP_PIN);
 DallasTemperature tempSensor(&oneWire);
 
@@ -90,7 +92,6 @@ void updateFlow(unsigned long elapsedMs) {
   totalLitres = totalPulses / PULSES_PER_LITRE;
 }
 
-// Collect the previous conversion, then start the next one (non-blocking)
 void updateTemperature() {
   tempC = tempSensor.getTempCByIndex(0);
   tempSensor.requestTemperatures();
@@ -102,6 +103,7 @@ float readPH(float &volts) {
     buf[i] = analogReadMilliVolts(PH_PIN);
     delay(10);
   }
+  // Sort for median filtering
   for (int i = 0; i < PH_SAMPLES - 1; i++)
     for (int j = i + 1; j < PH_SAMPLES; j++)
       if (buf[i] > buf[j]) { int t = buf[i]; buf[i] = buf[j]; buf[j] = t; }
@@ -114,15 +116,13 @@ float readPH(float &volts) {
   return constrain(7.0 + slope * (volts - CAL_V7), 0.0, 14.0);
 }
 
-// Sensor output voltage (uncalibrated, NOT in NTU).
-// On common analog modules, cloudier water gives a LOWER voltage.
 float readTurbidityVolts() {
   long sum = 0;
   for (int i = 0; i < 20; i++) {
     sum += analogReadMilliVolts(TURB_A_PIN);
     delay(5);
   }
-  return (sum / 20.0) / 1000.0 * DIVIDER_RATIO;   // same 10k/20k divider
+  return (sum / 20.0) / 1000.0 * DIVIDER_RATIO;
 }
 
 void sendReadings() {
@@ -140,7 +140,7 @@ void sendReadings() {
                " Total=" + String(totalLitres, 3) + "L";
 
   Serial.println(msg);
-  Serial.printf("   pH voltage: %.3f V\n", phVolts);   // needed for calibration
+  Serial.printf("   pH voltage: %.3f V\n", phVolts);
 
   int state = radio.transmit(msg);
   if (state == RADIOLIB_ERR_NONE) Serial.println("   LoRa: sent");
@@ -150,7 +150,7 @@ void sendReadings() {
 void setup() {
   Serial.begin(115200);
   delay(500);
-  Serial.println("Sensor node starting...");
+  Serial.println("TIRTHA Sensor Node starting...");
 
   analogReadResolution(12);
   analogSetAttenuation(ADC_11db);
@@ -163,7 +163,14 @@ void setup() {
   tempSensor.requestTemperatures();
   Serial.printf("DS18B20 found: %d\n", tempSensor.getDeviceCount());
 
-  initLoRa();
+  int state = radio.begin(LORA_FREQ, LORA_BW, LORA_SF, LORA_CR,
+                          LORA_SYNC_WORD, LORA_TX_POWER);
+  if (state != RADIOLIB_ERR_NONE) {
+    Serial.printf("LoRa init failed, code: %d\n", state);
+    while (true) delay(1000);
+  }
+  Serial.println("SX1278 initialized — transmitting");
+
   lastSample = lastSend = millis();
 }
 
@@ -181,28 +188,3 @@ void loop() {
     sendReadings();
   }
 }
-
-#else
-// =================== RECEIVER ===================
-void setup() {
-  Serial.begin(115200);
-  delay(500);
-  Serial.println("LoRa receiver starting...");
-  initLoRa();
-}
-
-void loop() {
-  String received;
-  int state = radio.receive(received);
-
-  if (state == RADIOLIB_ERR_NONE) {
-    Serial.println("Received: " + received);
-    Serial.printf("RSSI: %.1f dBm   SNR: %.1f dB\n----------------------\n",
-                  radio.getRSSI(), radio.getSNR());
-  } else if (state == RADIOLIB_ERR_CRC_MISMATCH) {
-    Serial.println("Corrupted packet (CRC error)");
-  } else if (state != RADIOLIB_ERR_RX_TIMEOUT) {
-    Serial.printf("RX failed, code: %d\n", state);
-  }
-}
-#endif

@@ -1,0 +1,219 @@
+/*
+  TIRTHA Receiver — LoRa + WiFi + MQTT + Dashboard
+  =================================================
+  Enhanced receiver that adds WiFi connectivity on top of the base
+  water_monitor.ino receiver. Same LoRa config (RadioLib SX1278),
+  but also:
+    1) Serves the TIRTHA dashboard at http://<esp-ip>/
+       (upload data/index.html to SPIFFS via Arduino IDE)
+    2) Serves JSON at http://<esp-ip>/api/readings for the dashboard JS
+    3) Publishes to MQTT so the Flet app and sms_watcher can see readings
+
+  Parses the sender's string format:
+    #0 T=25.30C pH=7.12 TurbV=2.45V Flow=18.20L/min Total=1.234L
+
+  Libraries: RadioLib 7.2.1, PubSubClient, ArduinoJson, SPIFFS (built-in)
+  Hardware: ESP32 DevKit 30-pin + SX1278 LoRa (same pins as base receiver)
+*/
+
+#include <WiFi.h>
+#include <WebServer.h>
+#include <SPIFFS.h>
+#include <RadioLib.h>
+#include <PubSubClient.h>
+#include <ArduinoJson.h>
+
+// ---------- LoRa (must match sender) ----------
+#define LORA_NSS        5
+#define LORA_DIO0       22
+#define LORA_RST        4
+#define LORA_FREQ       433.0
+#define LORA_BW         125.0
+#define LORA_SF         9
+#define LORA_CR         7
+#define LORA_SYNC_WORD  0x12
+#define LORA_TX_POWER   17
+
+SX1278 radio = new Module(LORA_NSS, LORA_DIO0, LORA_RST);
+
+// ---------- WiFi ----------
+const char *WIFI_SSID     = "YOUR_WIFI_SSID";
+const char *WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
+
+// ---------- MQTT ----------
+const char *MQTT_BROKER = "broker.hivemq.com";
+const int   MQTT_PORT   = 1883;
+const char *NODE_ID     = "TIRTHA_N002";
+
+const unsigned long STALE_MS = 30000;
+
+WiFiClient espClient;
+PubSubClient mqtt(espClient);
+WebServer server(80);
+
+struct NodeReading {
+  float ph, turbidity_v, temperature, flow_rate, total_litres;
+  unsigned long lastSeenMs;
+  int rssi;
+  float snr;
+  bool valid;
+};
+
+NodeReading latest = {0, 0, 0, 0, 0, 0, 0, 0, false};
+
+// Parse sender string: "#0 T=25.30C pH=7.12 TurbV=2.45V Flow=18.20L/min Total=1.234L"
+bool parseSenderMsg(const String &msg) {
+  int idx;
+
+  idx = msg.indexOf("T=");
+  if (idx >= 0) {
+    String val = msg.substring(idx + 2);
+    if (val.startsWith("ERR")) {
+      latest.temperature = -999;
+    } else {
+      latest.temperature = val.toFloat();
+    }
+  }
+
+  idx = msg.indexOf("pH=");
+  if (idx >= 0) latest.ph = msg.substring(idx + 3).toFloat();
+
+  idx = msg.indexOf("TurbV=");
+  if (idx >= 0) latest.turbidity_v = msg.substring(idx + 6).toFloat();
+
+  idx = msg.indexOf("Flow=");
+  if (idx >= 0) latest.flow_rate = msg.substring(idx + 5).toFloat();
+
+  idx = msg.indexOf("Total=");
+  if (idx >= 0) latest.total_litres = msg.substring(idx + 6).toFloat();
+
+  latest.lastSeenMs = millis();
+  latest.rssi = (int)radio.getRSSI();
+  latest.snr = radio.getSNR();
+  latest.valid = true;
+  return true;
+}
+
+void handleRoot() {
+  File f = SPIFFS.open("/index.html", "r");
+  if (!f) {
+    server.send(500, "text/plain", "Dashboard not found — upload data/index.html to SPIFFS");
+    return;
+  }
+  server.streamFile(f, "text/html");
+  f.close();
+}
+
+void handleApiReadings() {
+  JsonDocument doc;
+  JsonArray arr = doc["nodes"].to<JsonArray>();
+
+  if (latest.valid) {
+    unsigned long now = millis();
+    JsonObject obj = arr.add<JsonObject>();
+    obj["node_id"]     = NODE_ID;
+    obj["ph"]          = latest.ph;
+    obj["turbidity"]   = latest.turbidity_v;
+    obj["temperature"] = latest.temperature;
+    obj["flow_rate"]   = latest.flow_rate;
+    obj["total_litres"] = latest.total_litres;
+    obj["connected"]   = (now - latest.lastSeenMs) < STALE_MS;
+    obj["rssi"]        = latest.rssi;
+    obj["snr"]         = latest.snr;
+    obj["last_seen_ms"] = latest.lastSeenMs;
+  }
+
+  String out;
+  serializeJson(doc, out);
+  server.send(200, "application/json", out);
+}
+
+void publishMqtt() {
+  if (!latest.valid) return;
+
+  String topic = "tirtha/nodes/" + String(NODE_ID) + "/readings";
+
+  JsonDocument doc;
+  doc["node_id"]       = NODE_ID;
+  doc["ph"]            = latest.ph;
+  doc["turbidity"]     = latest.turbidity_v;
+  doc["temperature"]   = latest.temperature;
+  doc["flow_rate"]     = latest.flow_rate;
+  doc["device_status"] = "online";
+
+  String payload;
+  serializeJson(doc, payload);
+  mqtt.publish(topic.c_str(), payload.c_str());
+}
+
+void connectWifi() {
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  Serial.print("Connecting to WiFi");
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(400);
+    Serial.print(".");
+  }
+  Serial.println();
+  Serial.print("IP: ");
+  Serial.println(WiFi.localIP());
+}
+
+void connectMqtt() {
+  while (!mqtt.connected()) {
+    String id = "tirtha-rx-" + String(random(0xffff), HEX);
+    if (mqtt.connect(id.c_str())) {
+      Serial.println("MQTT connected");
+    } else {
+      Serial.printf("MQTT failed rc=%d\n", mqtt.state());
+      delay(3000);
+    }
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  delay(500);
+  Serial.println("TIRTHA WiFi Receiver starting...");
+
+  if (!SPIFFS.begin(true)) Serial.println("SPIFFS mount failed");
+
+  int state = radio.begin(LORA_FREQ, LORA_BW, LORA_SF, LORA_CR,
+                          LORA_SYNC_WORD, LORA_TX_POWER);
+  if (state != RADIOLIB_ERR_NONE) {
+    Serial.printf("LoRa init failed: %d\n", state);
+    while (true) delay(1000);
+  }
+  Serial.println("SX1278 initialized");
+
+  connectWifi();
+  mqtt.setServer(MQTT_BROKER, MQTT_PORT);
+
+  server.on("/", handleRoot);
+  server.on("/api/readings", handleApiReadings);
+  server.begin();
+  Serial.println("Dashboard: http://" + WiFi.localIP().toString() + "/");
+}
+
+void loop() {
+  if (WiFi.status() != WL_CONNECTED) connectWifi();
+  if (!mqtt.connected()) connectMqtt();
+  mqtt.loop();
+  server.handleClient();
+
+  String received;
+  int state = radio.receive(received);
+
+  if (state == RADIOLIB_ERR_NONE) {
+    Serial.println("RX: " + received);
+    Serial.printf("RSSI: %.1f dBm  SNR: %.1f dB\n", radio.getRSSI(), radio.getSNR());
+
+    if (parseSenderMsg(received)) {
+      publishMqtt();
+    }
+  } else if (state == RADIOLIB_ERR_CRC_MISMATCH) {
+    Serial.println("CRC error");
+  } else if (state != RADIOLIB_ERR_RX_TIMEOUT) {
+    Serial.printf("RX error: %d\n", state);
+  }
+}

@@ -1,0 +1,1461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TIRTHA — Smart Water-Quality &amp; Pipeline Monitoring</title>
+  <style>
+/* ==========================================================================
+   TIRTHA — Production Water-Quality Monitoring UI Stylesheet (Nord Theme)
+   Pure CSS (no JavaScript required for tab switching)
+   ========================================================================== */
+
+:root {
+  /* Nord Polar Night */
+  --nord0: #2e3440;
+  --nord1: #3b4252;
+  --nord2: #434c5e;
+  --nord3: #4c566a;
+
+  /* Nord Snow Storm */
+  --nord4: #d8dee9;
+  --nord5: #e5e9f0;
+  --nord6: #eceff4;
+
+  /* Nord Frost */
+  --nord7: #8fbcbb;
+  --nord8: #88c0d0;
+  --nord9: #81a1c1;
+  --nord10: #5e81ac;
+
+  /* Nord Aurora */
+  --nord11: #bf616a;
+  --nord12: #d08770;
+  --nord13: #ebcb8b;
+  --nord14: #a3be8c;
+  --nord15: #b48ead;
+
+  /* Semantic Theme Tokens */
+  --bg: var(--nord0);
+  --surface: var(--nord1);
+  --border: var(--nord3);
+  --text: var(--nord6);
+  --text-muted: var(--nord4);
+  --primary: var(--nord8);
+  --primary-hover: var(--nord7);
+  --primary-soft: rgba(136, 192, 208, 0.16);
+
+  --normal: var(--nord14);
+  --normal-bg: rgba(163, 190, 140, 0.18);
+  --warning: var(--nord13);
+  --warning-bg: rgba(235, 203, 139, 0.18);
+  --critical: var(--nord11);
+  --critical-bg: rgba(191, 97, 106, 0.2);
+  --offline: var(--nord3);
+  --offline-bg: rgba(76, 86, 106, 0.35);
+
+  --radius: 8px;
+  --shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  font-size: 13px;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.4;
+}
+
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85em;
+  background: var(--nord0);
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: var(--nord8);
+  border: 1px solid var(--nord2);
+}
+
+/* App Shell */
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+.nav-radio {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Sidebar */
+.sidebar {
+  width: 210px;
+  flex-shrink: 0;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  padding: 12px 10px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 6px 12px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 10px;
+}
+
+.brand-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  background: var(--nord10);
+  color: var(--nord6);
+  display: grid;
+  place-items: center;
+}
+
+.brand-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.brand h1 {
+  margin: 0;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  color: var(--nord6);
+}
+
+.brand-sub {
+  font-size: 0.68rem;
+  color: var(--nord4);
+}
+
+.nav-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  color: var(--nord4);
+  font-weight: 500;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.nav-item svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.nav-item:hover {
+  background: var(--nord2);
+  color: var(--nord6);
+}
+
+.nav-badge {
+  margin-left: auto;
+  background: var(--critical);
+  color: var(--nord6);
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+/* Active tab styling via CSS :checked */
+#tab-overview:checked ~ .sidebar .nav-overview,
+#tab-household:checked ~ .sidebar .nav-household,
+#tab-alerts:checked ~ .sidebar .nav-alerts,
+#tab-admin:checked ~ .sidebar .nav-admin {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.sidebar-footer {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.connection-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  color: var(--normal);
+  background: var(--normal-bg);
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-weight: 600;
+}
+
+.user-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px;
+}
+
+.user-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--nord10);
+  color: var(--nord6);
+  font-size: 0.7rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+
+.user-name {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--nord6);
+}
+
+.user-role {
+  font-size: 0.68rem;
+  color: var(--nord4);
+}
+
+/* Main Content */
+.main-content {
+  flex: 1;
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.page-title {
+  margin: 0;
+  font-size: 1.1rem;
+  color: var(--nord6);
+}
+
+.page-subtitle {
+  margin: 1px 0 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.live-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--nord6);
+}
+
+/* Tab Panels */
+.tab-panel {
+  display: none;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#tab-overview:checked ~ .main-content .panel-overview,
+#tab-household:checked ~ .main-content .panel-household,
+#tab-alerts:checked ~ .main-content .panel-alerts,
+#tab-admin:checked ~ .main-content .panel-admin {
+  display: flex;
+}
+
+/* Cards & Grids */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  box-shadow: var(--shadow);
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.card h3 {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--nord6);
+}
+
+.card-sub {
+  margin: 2px 0 0;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.kpi-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.kpi-header svg {
+  width: 15px;
+  height: 15px;
+}
+
+.icon-blue { color: var(--nord8); }
+.icon-amber { color: var(--nord13); }
+
+.kpi-value {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin: 4px 0 3px;
+  color: var(--nord6);
+}
+
+.kpi-value .unit {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.kpi-meta {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* SVG Pipeline Map (Nord overrides inline SVG fills/strokes) */
+.legend {
+  display: flex;
+  gap: 10px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.svg-map-wrap {
+  overflow-x: auto;
+}
+
+.pipeline-svg {
+  width: 100%;
+  max-height: 220px;
+  min-width: 600px;
+  height: auto;
+  display: block;
+}
+
+/* Override inline zone rectangles for dark Nord surface */
+.pipeline-svg > rect {
+  fill: var(--nord0);
+  stroke: var(--nord3);
+}
+
+.pipeline-svg g circle {
+  fill: var(--nord2);
+}
+
+.zone-label {
+  font-size: 11px;
+  font-weight: 700;
+  fill: var(--nord8);
+  letter-spacing: 0.03em;
+}
+
+.pipe-label {
+  font-size: 10px;
+  fill: var(--nord4);
+  font-weight: 500;
+}
+
+.pipe-label-crit {
+  font-size: 10px;
+  fill: var(--nord11);
+  font-weight: 700;
+}
+
+.node-code {
+  font-size: 10px;
+  font-weight: 700;
+  fill: var(--nord6);
+}
+
+.node-name {
+  font-size: 10.5px;
+  font-weight: 600;
+  fill: var(--nord4);
+}
+
+/* Tables */
+.table-wrap {
+  overflow-x: auto;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.data-table th,
+.data-table td {
+  text-align: left;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.data-table th {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--nord4);
+  background: var(--nord2);
+}
+
+.row-critical {
+  background: rgba(191, 97, 106, 0.14);
+}
+
+/* Status Dots & Badges */
+.status-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.dot-normal { background: var(--normal); }
+.dot-warning { background: var(--warning); }
+.dot-critical { background: var(--critical); }
+.dot-offline { background: var(--nord4); }
+
+.badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.badge-normal { background: var(--normal-bg); color: var(--nord14); }
+.badge-warning { background: var(--warning-bg); color: var(--nord13); }
+.badge-critical { background: var(--critical-bg); color: #e89ba2; }
+.badge-info { background: var(--primary-soft); color: var(--nord8); }
+
+/* Alerts & Household */
+.hero-banner {
+  background: linear-gradient(135deg, var(--nord2) 0%, var(--nord1) 100%);
+  border-color: var(--nord10);
+}
+
+.hero-banner h3 {
+  margin: 6px 0 2px;
+  font-size: 1rem;
+}
+
+.hero-banner p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.alert-box {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border-left: 3px solid var(--critical);
+  background: rgba(191, 97, 106, 0.14);
+}
+
+.alert-box-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+  font-size: 0.82rem;
+  color: var(--nord6);
+}
+
+.alert-box p {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--nord5);
+}
+
+.list-item {
+  border: 1px solid var(--border);
+  background: var(--nord0);
+  border-radius: 8px;
+  padding: 10px;
+  margin-top: 8px;
+}
+
+.list-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.8rem;
+}
+
+.list-item p {
+  margin: 4px 0;
+  font-size: 0.78rem;
+  color: var(--nord5);
+}
+
+.list-item small {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+/* Forms & Buttons */
+.form-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--nord4);
+}
+
+input, select, textarea {
+  font: inherit;
+  font-size: 0.8rem;
+  padding: 6px 9px;
+  border: 1px solid var(--nord3);
+  border-radius: 6px;
+  background: var(--nord0);
+  color: var(--nord6);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #8f9bb0;
+}
+
+input:focus, select:focus, textarea:focus {
+  outline: 2px solid rgba(136, 192, 208, 0.35);
+  border-color: var(--primary);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.btn-primary {
+  background: var(--nord10);
+  color: var(--nord6);
+}
+
+.btn-primary:hover {
+  background: var(--nord9);
+}
+
+.btn-secondary {
+  background: var(--nord2);
+  border-color: var(--nord3);
+  color: var(--nord6);
+}
+
+.btn-secondary:hover {
+  background: var(--nord3);
+}
+
+/* Footer Disclaimer */
+.disclaimer-footer {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--nord1);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.disclaimer-footer svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  color: var(--nord8);
+}
+
+.disclaimer-footer p {
+  margin: 0;
+}
+
+/* Responsive */
+@media (max-width: 1024px) {
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .two-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .app-shell {
+    flex-direction: column;
+  }
+  .sidebar {
+    width: 100%;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-menu {
+    flex-direction: row;
+    overflow-x: auto;
+  }
+  .sidebar-footer {
+    display: none;
+  }
+  .main-content {
+    padding: 12px;
+  }
+  .kpi-grid,
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+</style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Pure CSS Navigation State -->
+    <input type="radio" name="nav" id="tab-overview" class="nav-radio" checked />
+    <input type="radio" name="nav" id="tab-household" class="nav-radio" />
+    <input type="radio" name="nav" id="tab-alerts" class="nav-radio" />
+    <input type="radio" name="nav" id="tab-admin" class="nav-radio" />
+
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5S5 13 5 15a7 7 0 0 0 7 7" />
+          </svg>
+        </div>
+        <div>
+          <h1>TIRTHA</h1>
+          <span class="brand-sub">Water Network Monitor</span>
+        </div>
+      </div>
+
+      <nav class="nav-menu" aria-label="Primary Navigation">
+        <label for="tab-overview" class="nav-item nav-overview">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="16" y="16" width="6" height="6" rx="1" />
+            <rect x="2" y="16" width="6" height="6" rx="1" />
+            <rect x="9" y="2" width="6" height="6" rx="1" />
+            <path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3" />
+            <path d="M12 12V8" />
+          </svg>
+          <span>Overview &amp; Network</span>
+        </label>
+
+        <label for="tab-household" class="nav-item nav-household">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
+            <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+          </svg>
+          <span>Household View</span>
+        </label>
+
+        <label for="tab-alerts" class="nav-item nav-alerts">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+            <path d="M12 9v4" />
+            <path d="M12 17h.01" />
+          </svg>
+          <span>Alerts &amp; Incidents</span>
+          <span class="nav-badge">2</span>
+        </label>
+
+        <label for="tab-admin" class="nav-item nav-admin">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 5H3" /><path d="M12 19H3" /><path d="M14 3v4" /><path d="M16 17v4" />
+            <path d="M21 12h-9" /><path d="M21 19h-5" /><path d="M21 5h-7" />
+            <path d="M8 10v4" /><path d="M8 12H3" />
+          </svg>
+          <span>Admin &amp; Settings</span>
+        </label>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="connection-pill">
+          <span class="status-dot dot-normal"></span>
+          <span>Live Feed Connected</span>
+        </div>
+        <div class="user-card">
+          <div class="user-avatar">PN</div>
+          <div class="user-info">
+            <div class="user-name">Priya Nair</div>
+            <div class="user-role">Zone A Engineer</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+      <!-- Top Header -->
+      <header class="topbar">
+        <div>
+          <h2 class="page-title">Pipeline &amp; Water-Quality Monitoring</h2>
+          <p class="page-subtitle">Real-time ESP32 telemetry &bull; Zones A &amp; B &bull; MQTT: <code>broker.hivemq.com:1883</code></p>
+        </div>
+        <div class="topbar-actions">
+          <span class="live-chip">
+            <span class="status-dot dot-normal"></span>
+            6 / 6 Nodes Online
+          </span>
+          <a href="#export" class="btn btn-secondary">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 15V3" />
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <path d="m7 10 5 5 5-5" />
+            </svg>
+            Export CSV
+          </a>
+        </div>
+      </header>
+
+      <!-- TAB 1: Overview & Network -->
+      <section class="tab-panel panel-overview">
+        <!-- KPI Summary Row -->
+        <div class="kpi-grid">
+          <div class="card kpi-card">
+            <div class="kpi-header">
+              <span>Network Status</span>
+              <svg class="icon-blue" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" />
+              </svg>
+            </div>
+            <div class="kpi-value">Attention</div>
+            <div class="kpi-meta"><span class="badge badge-critical">1 Critical</span> <span class="badge badge-warning">1 Warning</span></div>
+          </div>
+
+          <div class="card kpi-card">
+            <div class="kpi-header">
+              <span>Avg. pH Level</span>
+              <svg class="icon-blue" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2" />
+                <path d="M6.453 15h11.094" /><path d="M8.5 2h7" />
+              </svg>
+            </div>
+            <div class="kpi-value">6.93 <span class="unit">pH</span></div>
+            <div class="kpi-meta">Target: 6.5 &ndash; 8.5 pH units</div>
+          </div>
+
+          <div class="card kpi-card">
+            <div class="kpi-header">
+              <span>Peak Turbidity</span>
+              <svg class="icon-amber" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5S5 13 5 15a7 7 0 0 0 7 7" />
+              </svg>
+            </div>
+            <div class="kpi-value">6.40 <span class="unit">NTU</span></div>
+            <div class="kpi-meta">At TIRTHA_N003 &bull; Warn &le; 5.0 NTU</div>
+          </div>
+
+          <div class="card kpi-card">
+            <div class="kpi-header">
+              <span>Intake Flow Rate</span>
+              <svg class="icon-blue" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="m12 14 4-4" /><path d="M3.34 19a10 10 0 1 1 17.32 0" />
+              </svg>
+            </div>
+            <div class="kpi-value">48.0 <span class="unit">L/min</span></div>
+            <div class="kpi-meta">Zone A Trunk Intake (TIRTHA_N001)</div>
+          </div>
+        </div>
+
+        <!-- Pipeline Topology SVG Map -->
+        <div class="card map-card">
+          <div class="card-header">
+            <div>
+              <h3>Pipeline Network Topology</h3>
+              <p class="card-sub">Multi-node differential monitoring across North Ward Sector 4 (ZONE_A) &amp; East Market Sector 7 (ZONE_B)</p>
+            </div>
+            <div class="legend">
+              <span><i class="status-dot dot-normal"></i> Normal</span>
+              <span><i class="status-dot dot-warning"></i> Warning</span>
+              <span><i class="status-dot dot-critical"></i> Critical</span>
+              <span><i class="status-dot dot-offline"></i> Offline</span>
+            </div>
+          </div>
+
+          <div class="svg-map-wrap">
+            <svg viewBox="0 0 920 320" class="pipeline-svg" role="img" aria-label="Pipeline network diagram">
+              <!-- Zone Backgrounds -->
+              <rect x="20" y="18" width="880" height="140" rx="12" fill="#f0f9ff" stroke="#bae6fd" stroke-dasharray="6 4" />
+              <text x="38" y="42" class="zone-label">ZONE_A &bull; North Ward Sector 4</text>
+
+              <rect x="240" y="178" width="660" height="122" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-dasharray="6 4" />
+              <text x="258" y="202" class="zone-label">ZONE_B &bull; East Market Sector 7</text>
+
+              <!-- Pipeline Links -->
+              <!-- SEG_12: N001 -> N002 -->
+              <line x1="125" y1="95" x2="345" y2="95" stroke="#0284c7" stroke-width="5" />
+              <text x="235" y="83" text-anchor="middle" class="pipe-label">Trunk-A1 &bull; 420m / 300mm</text>
+
+              <!-- SEG_23: N002 -> N003 (Suspected Anomaly) -->
+              <line x1="345" y1="95" x2="585" y2="95" stroke="#ef4444" stroke-width="6" stroke-dasharray="10 5" />
+              <rect x="405" y="65" width="120" height="22" rx="6" fill="#fef2f2" stroke="#fca5a5" />
+              <text x="465" y="80" text-anchor="middle" class="pipe-label-crit">Branch-L4 &bull; Anomaly</text>
+
+              <!-- SEG_34: N003 -> N004 -->
+              <line x1="585" y1="95" x2="805" y2="95" stroke="#f59e0b" stroke-width="5" />
+              <text x="695" y="83" text-anchor="middle" class="pipe-label">Service-104 &bull; 120m / 50mm</text>
+
+              <!-- SEG_25: N002 -> N005 -->
+              <line x1="345" y1="95" x2="345" y2="245" stroke="#0284c7" stroke-width="4.5" />
+              <text x="358" y="172" class="pipe-label">Cross-Zone-E &bull; 580m</text>
+
+              <!-- SEG_56: N005 -> N006 -->
+              <line x1="345" y1="245" x2="700" y2="245" stroke="#0284c7" stroke-width="4.5" />
+              <text x="522" y="233" text-anchor="middle" class="pipe-label">Service-208 &bull; 160m / 50mm</text>
+
+              <!-- Nodes -->
+              <!-- N001 -->
+              <g transform="translate(125,95)">
+                <circle r="18" fill="#ffffff" stroke="#16a34a" stroke-width="4" />
+                <text y="5" text-anchor="middle" class="node-code">N01</text>
+                <text y="36" text-anchor="middle" class="node-name">Reservoir Intake</text>
+              </g>
+              <!-- N002 -->
+              <g transform="translate(345,95)">
+                <circle r="18" fill="#ffffff" stroke="#16a34a" stroke-width="4" />
+                <text y="5" text-anchor="middle" class="node-code">N02</text>
+                <text y="36" text-anchor="middle" class="node-name">Sector 4 Junction</text>
+              </g>
+              <!-- N003 -->
+              <g transform="translate(585,95)">
+                <circle r="20" fill="#fef2f2" stroke="#dc2626" stroke-width="4" />
+                <text y="5" text-anchor="middle" class="node-code">N03</text>
+                <text y="38" text-anchor="middle" class="node-name">Lakeview Valve</text>
+              </g>
+              <!-- N004 -->
+              <g transform="translate(805,95)">
+                <circle r="18" fill="#fffbeb" stroke="#d97706" stroke-width="4" />
+                <text y="5" text-anchor="middle" class="node-code">N04</text>
+                <text y="36" text-anchor="middle" class="node-name">House #104</text>
+              </g>
+              <!-- N005 -->
+              <g transform="translate(345,245)">
+                <circle r="18" fill="#ffffff" stroke="#16a34a" stroke-width="4" />
+                <text y="5" text-anchor="middle" class="node-code">N05</text>
+                <text y="36" text-anchor="middle" class="node-name">East Market Feeder</text>
+              </g>
+              <!-- N006 -->
+              <g transform="translate(700,245)">
+                <circle r="18" fill="#ffffff" stroke="#16a34a" stroke-width="4" />
+                <text y="5" text-anchor="middle" class="node-code">N06</text>
+                <text y="36" text-anchor="middle" class="node-name">House #208</text>
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Monitoring Nodes Table -->
+        <div class="card">
+          <div class="card-header">
+            <h3>Live Monitoring Nodes</h3>
+            <span class="badge badge-info">Updated 5s ago</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Node ID</th>
+                  <th>Location</th>
+                  <th>Zone</th>
+                  <th>pH</th>
+                  <th>Turbidity</th>
+                  <th>Temp</th>
+                  <th>Flow Rate</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>TIRTHA_N001</code></td>
+                  <td>Reservoir Trunk Intake</td>
+                  <td>ZONE_A</td>
+                  <td>7.20</td>
+                  <td>0.80 NTU</td>
+                  <td>25.4 &deg;C</td>
+                  <td>48.0 L/min</td>
+                  <td><span class="badge badge-normal">Normal</span></td>
+                </tr>
+                <tr>
+                  <td><code>TIRTHA_N002</code></td>
+                  <td>Sector 4 Main Junction</td>
+                  <td>ZONE_A</td>
+                  <td>7.10</td>
+                  <td>1.00 NTU</td>
+                  <td>25.6 &deg;C</td>
+                  <td>36.5 L/min</td>
+                  <td><span class="badge badge-normal">Normal</span></td>
+                </tr>
+                <tr class="row-critical">
+                  <td><code>TIRTHA_N003</code></td>
+                  <td>Lakeview Sub-Main Valve</td>
+                  <td>ZONE_A</td>
+                  <td><strong>6.20</strong></td>
+                  <td><strong>6.40 NTU</strong></td>
+                  <td>26.2 &deg;C</td>
+                  <td><strong>18.0 L/min</strong></td>
+                  <td><span class="badge badge-critical">Critical</span></td>
+                </tr>
+                <tr>
+                  <td><code>TIRTHA_N004</code></td>
+                  <td>House #104 Entry Node</td>
+                  <td>ZONE_A</td>
+                  <td>6.40</td>
+                  <td>5.60 NTU</td>
+                  <td>26.4 &deg;C</td>
+                  <td>9.5 L/min</td>
+                  <td><span class="badge badge-warning">Warning</span></td>
+                </tr>
+                <tr>
+                  <td><code>TIRTHA_N005</code></td>
+                  <td>East Market Feeder</td>
+                  <td>ZONE_B</td>
+                  <td>7.30</td>
+                  <td>1.10 NTU</td>
+                  <td>26.0 &deg;C</td>
+                  <td>28.0 L/min</td>
+                  <td><span class="badge badge-normal">Normal</span></td>
+                </tr>
+                <tr>
+                  <td><code>TIRTHA_N006</code></td>
+                  <td>House #208 Entry Node</td>
+                  <td>ZONE_B</td>
+                  <td>7.20</td>
+                  <td>1.20 NTU</td>
+                  <td>26.1 &deg;C</td>
+                  <td>11.4 L/min</td>
+                  <td><span class="badge badge-normal">Normal</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: Household View -->
+      <section class="tab-panel panel-household">
+        <div class="card hero-banner">
+          <div>
+            <span class="badge badge-warning">Upstream Attention Required</span>
+            <h3>Sharma Residence (#104) &mdash; 14 Lakeview Rd, Sector 4</h3>
+            <p>Linked Entry Node: <code>TIRTHA_N004</code> &bull; Zone A (North Ward Sector 4)</p>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="card kpi-card">
+            <div class="kpi-header"><span>pH Level</span></div>
+            <div class="kpi-value">6.40 <span class="unit">pH</span></div>
+            <div class="kpi-meta"><span class="badge badge-warning">Attention Required</span></div>
+          </div>
+          <div class="card kpi-card">
+            <div class="kpi-header"><span>Turbidity</span></div>
+            <div class="kpi-value">5.60 <span class="unit">NTU</span></div>
+            <div class="kpi-meta"><span class="badge badge-warning">Elevated</span></div>
+          </div>
+          <div class="card kpi-card">
+            <div class="kpi-header"><span>Water Temp</span></div>
+            <div class="kpi-value">26.4 <span class="unit">&deg;C</span></div>
+            <div class="kpi-meta"><span class="badge badge-normal">Normal</span></div>
+          </div>
+          <div class="card kpi-card">
+            <div class="kpi-header"><span>Supply Flow</span></div>
+            <div class="kpi-value">9.5 <span class="unit">L/min</span></div>
+            <div class="kpi-meta"><span class="badge badge-normal">Active</span></div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <h3>Submit Water Quality Complaint</h3>
+            <form class="form-grid" action="#" method="post">
+              <label>
+                <span>Issue Category</span>
+                <select>
+                  <option>Cloudy water</option>
+                  <option>Low pressure</option>
+                  <option>Unusual taste or odor</option>
+                  <option>No water supply</option>
+                </select>
+              </label>
+              <label>
+                <span>Description</span>
+                <textarea rows="4" placeholder="Describe what you noticed at your tap..."></textarea>
+              </label>
+              <button type="submit" class="btn btn-primary">Submit Complaint</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3>Recent Complaints</h3>
+            <div class="list-item">
+              <div class="list-item-head">
+                <strong>CMP-101 &bull; Cloudy water</strong>
+                <span class="badge badge-warning">Under Review</span>
+              </div>
+              <p>Water looked slightly hazy during morning supply.</p>
+              <small>Node: TIRTHA_N004 &bull; Attachment: sample_cup.jpg</small>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: Alerts & Incidents -->
+      <section class="tab-panel panel-alerts">
+        <div class="card">
+          <div class="card-header">
+            <h3>Differential Analysis Findings</h3>
+            <span class="badge badge-critical">1 Suspected Segment</span>
+          </div>
+          <div class="alert-box alert-critical">
+            <div class="alert-box-head">
+              <strong>Branch-L4 (TIRTHA_N002 &rarr; TIRTHA_N003)</strong>
+              <span class="badge badge-critical">High Confidence</span>
+            </div>
+            <p>
+              Upstream <code>TIRTHA_N002</code> is Normal while downstream <code>TIRTHA_N003</code> shows
+              a turbidity rise (+5.40 NTU), pH drop (&Delta;=0.90), and 51% flow reduction (36.5 &rarr; 18.0 L/min).
+              Inspect pipeline segment, flush test valve, and collect grab sample.
+            </p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Active Incidents</h3>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Incident ID</th>
+                  <th>Title</th>
+                  <th>Segment / Node</th>
+                  <th>Severity</th>
+                  <th>Status</th>
+                  <th>Assignee</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>INC-101</code></td>
+                  <td>Suspected anomaly on Branch-L4</td>
+                  <td><code>TIRTHA_N002 &rarr; TIRTHA_N003</code></td>
+                  <td><span class="badge badge-critical">Critical</span></td>
+                  <td><span class="badge badge-warning">Under Inspection</span></td>
+                  <td>engineer1</td>
+                </tr>
+                <tr>
+                  <td><code>INC-102</code></td>
+                  <td>Elevated turbidity downstream</td>
+                  <td><code>TIRTHA_N004</code></td>
+                  <td><span class="badge badge-warning">Warning</span></td>
+                  <td><span class="badge badge-info">Acknowledged</span></td>
+                  <td>engineer1</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: Admin & Settings -->
+      <section class="tab-panel panel-admin">
+        <div class="two-col">
+          <div class="card">
+            <h3>Threshold Configuration</h3>
+            <form class="form-grid" action="#" method="post">
+              <div class="form-row">
+                <label><span>pH Minimum</span><input type="number" step="0.1" value="6.5" /></label>
+                <label><span>pH Maximum</span><input type="number" step="0.1" value="8.5" /></label>
+              </div>
+              <div class="form-row">
+                <label><span>Turbidity Normal Max (NTU)</span><input type="number" step="0.1" value="1.5" /></label>
+                <label><span>Turbidity Warn Max (NTU)</span><input type="number" step="0.1" value="5.0" /></label>
+              </div>
+              <div class="form-row">
+                <label><span>Diff. Flow Drop (%)</span><input type="number" step="1" value="30" /></label>
+                <label><span>Diff. Turbidity Delta (NTU)</span><input type="number" step="0.1" value="2.0" /></label>
+              </div>
+              <button type="submit" class="btn btn-primary">Save Thresholds</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3>Register New Monitoring Node</h3>
+            <form class="form-grid" action="#" method="post">
+              <label><span>Node ID</span><input type="text" placeholder="e.g. TIRTHA_N007" /></label>
+              <label><span>Location Name</span><input type="text" placeholder="e.g. West Reservoir Outlet" /></label>
+              <div class="form-row">
+                <label>
+                  <span>Zone</span>
+                  <select>
+                    <option value="ZONE_A">ZONE_A &mdash; North Ward Sector 4</option>
+                    <option value="ZONE_B">ZONE_B &mdash; East Market Sector 7</option>
+                  </select>
+                </label>
+                <label>
+                  <span>Node Type</span>
+                  <select>
+                    <option>trunk</option>
+                    <option>junction</option>
+                    <option>household</option>
+                  </select>
+                </label>
+              </div>
+              <button type="submit" class="btn btn-secondary">Register Node</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Required Safety Disclaimer Footer -->
+      <footer class="disclaimer-footer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" />
+        </svg>
+        <p>
+          Note: pH, turbidity, temperature, and flow sensors alone do not certify drinking-water safety.
+          Laboratory confirmation is required for microbiological and chemical potability assessments.
+        </p>
+      </footer>
+    </main>
+  </div>
+  <script>
+(() => {
+  const CONFIG = {
+    endpoint: "/api/readings", // Change to "http://<esp32-ip>/api/readings" if served elsewhere
+    pollIntervalMs: 5000,
+    staleAfterMs: 30000,
+    thresholds: {
+      phMin: 6.5,
+      phMax: 8.5,
+      phWarnMargin: 0.3,
+      turbidityNormalMax: 1.5,
+      turbidityWarnMax: 5.0,
+      flowMinActive: 2.0,
+    },
+  };
+
+  let latestNodes = [];
+
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+  function evaluateNodeStatus(node, nowMs = Date.now()) {
+    const ageMs = node.lastSeenMs ? nowMs - node.lastSeenMs : Infinity;
+    if (node.connected === false || ageMs > CONFIG.staleAfterMs) {
+      return "Offline";
+    }
+    const ph = Number(node.ph ?? 0);
+    const ntu = Number(node.turbidity ?? 0);
+    const flow = Number(node.flow_rate ?? 0);
+    const t = CONFIG.thresholds;
+
+    const phCritical = ph < t.phMin - t.phWarnMargin || ph > t.phMax + t.phWarnMargin;
+    const ntuCritical = ntu > t.turbidityWarnMax;
+    const flowCritical = flow <= 0.2;
+
+    if (phCritical || ntuCritical || flowCritical) return "Critical";
+
+    const phWarn = ph < t.phMin || ph > t.phMax;
+    const ntuWarn = ntu > t.turbidityNormalMax;
+    const flowWarn = flow < t.flowMinActive;
+
+    if (phWarn || ntuWarn || flowWarn) return "Warning";
+    return "Normal";
+  }
+
+  function badgeClassForStatus(status) {
+    switch (status) {
+      case "Critical": return "badge-critical";
+      case "Warning": return "badge-warning";
+      case "Offline": return "badge-info";
+      default: return "badge-normal";
+    }
+  }
+
+  function normalizePayload(data) {
+    if (Array.isArray(data)) return data;
+    if (Array.isArray(data?.nodes)) return data.nodes;
+    if (data?.nodes && typeof data.nodes === "object") {
+      return Object.entries(data.nodes).map(([node_id, v]) => ({ node_id, ...v }));
+    }
+    return [];
+  }
+
+  function renderTable(nodes) {
+    const tbody = $(".panel-overview .data-table tbody");
+    if (!tbody || !nodes.length) return;
+
+    const nowMs = Date.now();
+    tbody.innerHTML = nodes
+      .map((node) => {
+        const status = evaluateNodeStatus(node, nowMs);
+        const ph = Number(node.ph ?? 0).toFixed(2);
+        const ntu = Number(node.turbidity ?? 0).toFixed(2);
+        const temp = Number(node.temperature ?? 0).toFixed(1);
+        const flow = Number(node.flow_rate ?? 0).toFixed(1);
+        const rowClass = status === "Critical" ? ' class="row-critical"' : "";
+
+        return `
+          <tr${rowClass}>
+            <td><code>${escapeHtml(node.node_id || "NODE")}</code></td>
+            <td>${escapeHtml(node.name || node.node_id || "Sensor Node")}</td>
+            <td>${escapeHtml(node.zone_id || "ZONE_A")}</td>
+            <td>${status === "Critical" ? `<strong>${ph}</strong>` : ph}</td>
+            <td>${status === "Critical" ? `<strong>${ntu} NTU</strong>` : `${ntu} NTU`}</td>
+            <td>${temp} &deg;C</td>
+            <td>${status === "Critical" ? `<strong>${flow} L/min</strong>` : `${flow} L/min`}</td>
+            <td><span class="badge ${badgeClassForStatus(status)}">${status}</span></td>
+          </tr>
+        `;
+      })
+      .join("");
+  }
+
+  function renderKpis(nodes, updatedAtLabel) {
+    if (!nodes.length) return;
+
+    const nowMs = Date.now();
+    const statuses = nodes.map((n) => evaluateNodeStatus(n, nowMs));
+    const onlineCount = statuses.filter((s) => s !== "Offline").length;
+    const critCount = statuses.filter((s) => s === "Critical").length;
+    const warnCount = statuses.filter((s) => s === "Warning").length;
+
+    const avgPh = nodes.reduce((acc, n) => acc + Number(n.ph ?? 0), 0) / nodes.length;
+    const peakTurb = Math.max(...nodes.map((n) => Number(n.turbidity ?? 0)));
+    const intake =
+      nodes.find((n) => n.node_id === "TIRTHA_N001") || nodes[0];
+
+    const liveChip = $(".live-chip");
+    if (liveChip) {
+      const dotClass = onlineCount === nodes.length ? "dot-normal" : "dot-warning";
+      liveChip.innerHTML = `<span class="status-dot ${dotClass}"></span>${onlineCount} / ${nodes.length} Nodes Online`;
+    }
+
+    const updatedBadge = $(".panel-overview .card-header .badge");
+    if (updatedBadge && updatedAtLabel) {
+      updatedBadge.textContent = `Updated ${updatedAtLabel}`;
+    }
+
+    const kpiCards = $$(".panel-overview .kpi-card");
+    if (kpiCards[0]) {
+      const val = $(".kpi-value", kpiCards[0]);
+      const meta = $(".kpi-meta", kpiCards[0]);
+      if (val) val.textContent = critCount ? "Attention" : warnCount ? "Warning" : "Nominal";
+      if (meta) {
+        meta.innerHTML =
+          `<span class="badge badge-critical">${critCount} Critical</span> ` +
+          `<span class="badge badge-warning">${warnCount} Warning</span>`;
+      }
+    }
+    if (kpiCards[1]) {
+      const val = $(".kpi-value", kpiCards[1]);
+      if (val) val.innerHTML = `${avgPh.toFixed(2)} <span class="unit">pH</span>`;
+    }
+    if (kpiCards[2]) {
+      const val = $(".kpi-value", kpiCards[2]);
+      if (val) val.innerHTML = `${peakTurb.toFixed(2)} <span class="unit">NTU</span>`;
+    }
+    if (kpiCards[3] && intake) {
+      const val = $(".kpi-value", kpiCards[3]);
+      if (val) val.innerHTML = `${Number(intake.flow_rate ?? 0).toFixed(1)} <span class="unit">L/min</span>`;
+    }
+
+    const navBadge = $(".nav-badge");
+    if (navBadge) {
+      const alertsCount = critCount + warnCount;
+      navBadge.textContent = String(alertsCount);
+      navBadge.style.display = alertsCount ? "" : "none";
+    }
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;");
+  }
+
+  function exportCsv() {
+    if (!latestNodes.length) return;
+    const header = ["node_id", "name", "zone_id", "ph", "turbidity_ntu", "temperature_c", "flow_rate_lpm", "status"];
+    const nowMs = Date.now();
+    const rows = latestNodes.map((n) => [
+      n.node_id ?? "",
+      n.name ?? "",
+      n.zone_id ?? "",
+      n.ph ?? 0,
+      n.turbidity ?? 0,
+      n.temperature ?? 0,
+      n.flow_rate ?? 0,
+      evaluateNodeStatus(n, nowMs),
+    ]);
+
+    const csv = [header, ...rows]
+      .map((r) => r.map((v) => `"${String(v).replaceAll('"', '""')}"`).join(","))
+      .join("\n");
+
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `tirtha_readings_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  async function pollReadings() {
+    try {
+      const res = await fetch(CONFIG.endpoint, { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      const nowMs = Date.now();
+
+      latestNodes = normalizePayload(json).map((n) => ({
+        ...n,
+        lastSeenMs: n.last_seen_ms ?? (n.timestamp ? Date.parse(n.timestamp) : nowMs),
+      }));
+
+      const timeLabel = new Date(nowMs).toLocaleTimeString([], { hour12: false });
+      renderKpis(latestNodes, timeLabel);
+      renderTable(latestNodes);
+
+      const pill = $(".connection-pill");
+      if (pill) {
+        pill.innerHTML = `<span class="status-dot dot-normal"></span><span>Live Feed Connected</span>`;
+      }
+    } catch {
+      const pill = $(".connection-pill");
+      if (pill) {
+        pill.innerHTML = `<span class="status-dot dot-offline"></span><span>Awaiting ESP32 Feed</span>`;
+      }
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const exportBtn = $('a[href="#export"]');
+    if (exportBtn) {
+      exportBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        exportCsv();
+      });
+    }
+
+    pollReadings();
+    setInterval(pollReadings, CONFIG.pollIntervalMs);
+  });
+})();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "mqtt_broker": "broker.hivemq.com",
+  "mqtt_port": 1883,
+  "mqtt_topic_filter": "tirtha/nodes/+/readings",
+
+  "sms_provider": "fast2sms",
+  "cooldown_minutes": 15,
+
+  "recipients": ["9199XXXXXXX"],
+
+  "fast2sms": {
+    "api_key": "YOUR_FAST2SMS_API_KEY"
+  },
+  "twilio": {
+    "account_sid": "YOUR_TWILIO_ACCOUNT_SID",
+    "auth_token": "YOUR_TWILIO_AUTH_TOKEN",
+    "from_number": "+1XXXXXXXXXX"
+  },
+
+  "thresholds": {
+    "ph_min": 6.5,
+    "ph_max": 8.5,
+    "turbidity_warn_max": 5.0,
+    "temp_min": 10.0,
+    "temp_max": 35.0,
+    "flow_min_active": 2.0
+  }
+}

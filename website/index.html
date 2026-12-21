@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TIRTHA - Live Water Monitoring</title>
+<script src="https://cdn.jsdelivr.net/npm/mqtt/dist/mqtt.min.js"></script>
+<style>
+  :root{
+    --bg:#2E3440; --bg2:#3B4252; --bg3:#434C5E; --line:#4C566A;
+    --ink:#ECEFF4; --muted:#A9B4C4; --accent:#88C0D0; --accent2:#5E81AC;
+    --good:#A3BE8C; --warn:#EBCB8B; --bad:#BF616A; --idle:#4C566A;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;
+       padding:24px 16px 56px}
+  .wrap{max-width:960px;margin:0 auto}
+  header{display:flex;align-items:center;gap:12px;margin-bottom:4px}
+  .drop{width:34px;height:34px;flex:none}
+  h1{font-size:1.3rem;margin:0}
+  .sub{color:var(--muted);font-size:.85rem;margin:2px 0 20px}
+  .banner{border-radius:14px;padding:14px 18px;margin-bottom:20px;display:flex;
+          align-items:center;gap:10px;font-size:.9rem;font-weight:600}
+  .banner.ok{background:rgba(163,190,140,.14);color:var(--good)}
+  .banner.bad{background:rgba(191,97,106,.14);color:var(--bad)}
+  .banner.wait{background:rgba(76,86,106,.3);color:var(--muted)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+  .card{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:18px}
+  .card .top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px}
+  .card .name{font-weight:700;font-size:.95rem}
+  .card .id{color:var(--muted);font-size:.72rem;font-family:ui-monospace,Menlo,monospace}
+  .pill{font-size:.68rem;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}
+  .pill.Normal{background:rgba(163,190,140,.18);color:var(--good)}
+  .pill.Warning{background:rgba(235,203,139,.18);color:var(--warn)}
+  .pill.Critical{background:rgba(191,97,106,.18);color:var(--bad)}
+  .pill.Offline{background:rgba(76,86,106,.4);color:var(--muted)}
+  .metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+  .metric .label{font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+  .metric .value{font-size:1.15rem;font-weight:700;font-variant-numeric:tabular-nums}
+  .age{margin-top:12px;font-size:.72rem;color:var(--muted)}
+  footer{margin-top:28px;color:var(--muted);font-size:.75rem;line-height:1.5}
+  code{background:var(--bg3);padding:1px 6px;border-radius:6px;font-size:.78rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <svg class="drop" viewBox="0 0 108 108" xmlns="http://www.w3.org/2000/svg">
+      <rect width="108" height="108" rx="24" fill="#2E3440"/>
+      <path d="M54 20 C40 42 28 56 28 70 a26 26 0 0 0 52 0 C80 56 68 42 54 20 Z" fill="#88C0D0"/>
+      <path d="M54 58 C47 68 41 75 41 83 a13 13 0 0 0 26 0 C67 75 61 68 54 58 Z" fill="#5E81AC"/>
+    </svg>
+    <div>
+      <h1>TIRTHA &mdash; Live Water Monitoring</h1>
+    </div>
+  </header>
+  <div class="sub">Reading live straight from the public MQTT broker your ESP32 publishes to &mdash;
+    no backend server in between.</div>
+
+  <div id="banner" class="banner wait">Connecting to broker.hivemq.com...</div>
+  <div id="grid" class="grid"></div>
+
+  <footer>
+    Subscribed to <code>tirtha/nodes/+/readings</code> on <code>broker.hivemq.com</code> over a public
+    WebSocket (wss). This page needs nothing hosted of its own &mdash; open it from anywhere,
+    or publish it as-is (e.g. on GitHub Pages). To point it at a private broker instead, edit
+    <code>BROKER_WS_URL</code> near the top of the script below.
+  </footer>
+</div>
+
+<script>
+// ---------------------------------------------------------------------------
+const BROKER_WS_URL = "wss://broker.hivemq.com:8884/mqtt";
+const TOPIC_FILTER = "tirtha/nodes/+/readings";
+const STALE_AFTER_MS = 90 * 1000; // match live.py's LIVE_TIMEOUT_S
+
+const THRESHOLDS = { ph_min: 6.5, ph_max: 8.5, turbidity_warn_max: 5.0,
+                      temp_min: 10.0, temp_max: 35.0, flow_min_active: 2.0 };
+
+const NODE_NAMES = {
+  TIRTHA_N001: "Reservoir Outlet", TIRTHA_N002: "Service-104 Junction",
+  TIRTHA_N003: "Sector 4 Main Junction", TIRTHA_N004: "South Booster Valve",
+  TIRTHA_N005: "East Market Node", TIRTHA_N006: "Commercial Branch Node",
+};
+
+const nodes = {}; // node_id -> {reading, lastSeen}
+const bannerEl = document.getElementById("banner");
+const gridEl = document.getElementById("grid");
+
+function statusFor(r) {
+  if (!r || r.device_status !== "online") return "Offline";
+  if (r.ph < THRESHOLDS.ph_min || r.ph > THRESHOLDS.ph_max) return "Critical";
+  if (r.turbidity > THRESHOLDS.turbidity_warn_max) return "Critical";
+  if (r.temperature < THRESHOLDS.temp_min || r.temperature > THRESHOLDS.temp_max) return "Warning";
+  if (r.flow_rate < THRESHOLDS.flow_min_active) return "Warning";
+  return "Normal";
+}
+
+function render() {
+  const ids = Object.keys(nodes).sort();
+  if (ids.length === 0) {
+    bannerEl.className = "banner wait";
+    bannerEl.textContent = "Waiting for a node to publish a reading...";
+  } else {
+    const bad = ids.filter(id => !["Normal"].includes(statusFor(nodes[id].reading)));
+    if (bad.length === 0) {
+      bannerEl.className = "banner ok";
+      bannerEl.textContent = `All ${ids.length} reporting node(s) are within normal limits.`;
+    } else {
+      bannerEl.className = "banner bad";
+      bannerEl.textContent = `${bad.length} of ${ids.length} node(s) need attention: ${bad.join(", ")}`;
+    }
+  }
+  gridEl.innerHTML = ids.map(id => {
+    const n = nodes[id];
+    const r = n.reading;
+    const status = statusFor(r);
+    const ageS = Math.round((Date.now() - n.lastSeen) / 1000);
+    const name = NODE_NAMES[id] || id;
+    return `<div class="card">
+      <div class="top">
+        <div><div class="name">${name}</div><div class="id">${id}</div></div>
+        <div class="pill ${status}">${status}</div>
+      </div>
+      <div class="metrics">
+        <div class="metric"><div class="label">pH</div><div class="value">${r.ph.toFixed(2)}</div></div>
+        <div class="metric"><div class="label">Turbidity</div><div class="value">${r.turbidity.toFixed(2)} NTU</div></div>
+        <div class="metric"><div class="label">Temperature</div><div class="value">${r.temperature.toFixed(1)}&deg;C</div></div>
+        <div class="metric"><div class="label">Flow</div><div class="value">${r.flow_rate.toFixed(1)} L/min</div></div>
+      </div>
+      <div class="age">Last update ${ageS}s ago</div>
+    </div>`;
+  }).join("");
+}
+
+setInterval(render, 2000); // keep "age" ticking and catch stale nodes
+
+const client = mqtt.connect(BROKER_WS_URL, { clientId: "tirtha-web-" + Math.random().toString(16).slice(2) });
+
+client.on("connect", () => {
+  bannerEl.className = "banner wait";
+  bannerEl.textContent = "Connected. Waiting for a node to publish a reading...";
+  client.subscribe(TOPIC_FILTER);
+});
+
+client.on("reconnect", () => {
+  bannerEl.className = "banner wait";
+  bannerEl.textContent = "Reconnecting to broker.hivemq.com...";
+});
+
+client.on("error", (err) => {
+  bannerEl.className = "banner bad";
+  bannerEl.textContent = "Could not connect to the broker: " + err.message;
+});
+
+client.on("message", (topic, payloadBuf) => {
+  let data;
+  try { data = JSON.parse(payloadBuf.toString()); } catch (e) { return; }
+  const parts = topic.split("/");
+  const nodeId = data.node_id || parts[2] || topic;
+  nodes[nodeId] = { reading: data, lastSeen: Date.now() };
+  render();
+});
+</script>
+</body>
+</html>

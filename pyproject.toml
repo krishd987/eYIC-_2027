@@ -1,0 +1,29 @@
+[project]
+name = "tirtha"
+version = "0.1.0"
+description = "TIRTHA – IoT-Based Smart Water Quality Monitoring and Pipeline Contamination Localization"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+    { name = "TIRTHA Project Team", email = "team@tirtha.local" }
+]
+dependencies = [
+    "flet>=1.1.2"
+]
+
+[dependency-groups]
+dev = [
+    "flet-cli>=1.1.2",
+    "flet-desktop>=1.1.2",
+    "flet-web>=1.1.2",
+]
+
+[tool.flet]
+desktop_flavor = "light"
+org = "org.tirtha.water"
+product = "TIRTHA"
+company = "TIRTHA"
+copyright = "Copyright (C) 2026 TIRTHA"
+
+[tool.flet.app]
+path = "src"

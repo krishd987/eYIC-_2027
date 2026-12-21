@@ -5,6 +5,9 @@ on:
   push:
     branches: [ main, master ]
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -23,9 +26,27 @@ jobs:
           build-number: ${{ github.run_number }}
           archive-output: false
 
+      - name: Find APK file
+        id: find_apk
+        run: |
+          APK_PATH=$(find ${{ steps.build.outputs.output-path }} -name '*.apk' | head -1)
+          echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
+          echo "apk_name=$(basename $APK_PATH)" >> "$GITHUB_OUTPUT"
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: tirtha-android-apk
-          path: ${{ steps.build.outputs.output-path }}/**/*.apk
+          path: ${{ steps.find_apk.outputs.apk_path }}
           if-no-files-found: error
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v1.5.0-build.${{ github.run_number }}"
+          gh release create "$TAG" \
+            "${{ steps.find_apk.outputs.apk_path }}" \
+            --title "TIRTHA $TAG" \
+            --notes "Android APK built from commit ${{ github.sha }}" \
+            --latest

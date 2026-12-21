@@ -15,17 +15,19 @@
 #include <DallasTemperature.h>
 
 // ---------- LoRa (identical on both boards) ----------
-#define LORA_NSS        5
-#define LORA_DIO0       22
-#define LORA_RST        4
+#define LORA_NSS        17
+#define LORA_DIO0       14
+#define LORA_RST        13
+#define LORA_DIO1       27
 #define LORA_FREQ       433.0   // MHz
 #define LORA_BW         125.0   // kHz
 #define LORA_SF         9
 #define LORA_CR         7       // 4/7
 #define LORA_SYNC_WORD  0x12
 #define LORA_TX_POWER   17      // dBm
+// SPI: SCK=18, MISO=19, MOSI=23 (default VSPI)
 
-SX1278 radio = new Module(LORA_NSS, LORA_DIO0, LORA_RST);
+SX1278 radio = new Module(LORA_NSS, LORA_DIO0, LORA_RST, LORA_DIO1);
 
 void initLoRa() {
   int state = radio.begin(LORA_FREQ, LORA_BW, LORA_SF, LORA_CR,
@@ -39,10 +41,11 @@ void initLoRa() {
 
 #if DEVICE_ROLE == ROLE_NODE
 // =================== SENSOR NODE ===================
-const int PH_PIN       = 34;   // ADC1, input only
-const int FLOW_PIN     = 27;
-const int ONE_WIRE_PIN = 26;
-const int TURB_PIN     = 35;   // ADC1, input only
+const int TEMP_PIN     = 35;   // DS18B20 / temperature signal
+const int PH_PIN       = 32;   // pH signal
+const int FLOW_PIN     = 26;   // flow sensor signal
+const int TURB_A_PIN   = 33;   // turbidity analog
+const int TURB_D_PIN   = 25;   // turbidity digital
 
 // Timing
 const unsigned long SAMPLE_MS = 1000;   // flow + temperature
@@ -58,7 +61,7 @@ const int PH_SAMPLES = 20;
 const float HZ_PER_LPM       = 4.5;
 const float PULSES_PER_LITRE = HZ_PER_LPM * 60.0;
 
-OneWire oneWire(ONE_WIRE_PIN);
+OneWire oneWire(TEMP_PIN);
 DallasTemperature tempSensor(&oneWire);
 
 volatile uint32_t pulseCount = 0;
@@ -116,7 +119,7 @@ float readPH(float &volts) {
 float readTurbidityVolts() {
   long sum = 0;
   for (int i = 0; i < 20; i++) {
-    sum += analogReadMilliVolts(TURB_PIN);
+    sum += analogReadMilliVolts(TURB_A_PIN);
     delay(5);
   }
   return (sum / 20.0) / 1000.0 * DIVIDER_RATIO;   // same 10k/20k divider

@@ -24,17 +24,19 @@
 #include <ArduinoJson.h>
 
 // ---------- LoRa (must match sender) ----------
-#define LORA_NSS        5
-#define LORA_DIO0       22
-#define LORA_RST        4
+#define LORA_NSS        17
+#define LORA_DIO0       14
+#define LORA_RST        13
+#define LORA_DIO1       27
 #define LORA_FREQ       433.0
 #define LORA_BW         125.0
 #define LORA_SF         9
 #define LORA_CR         7
 #define LORA_SYNC_WORD  0x12
 #define LORA_TX_POWER   17
+// SPI: SCK=18, MISO=19, MOSI=23 (default VSPI)
 
-SX1278 radio = new Module(LORA_NSS, LORA_DIO0, LORA_RST);
+SX1278 radio = new Module(LORA_NSS, LORA_DIO0, LORA_RST, LORA_DIO1);
 
 // ---------- WiFi ----------
 const char *WIFI_SSID     = "YOUR_WIFI_SSID";
